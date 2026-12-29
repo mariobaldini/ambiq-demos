@@ -21,6 +21,13 @@ void display_init(void);
 uint8_t *display_text_strip(int strip);
 void display_set_palette(const uint32_t xrgb[256]);
 void display_set_text_palette(const uint8_t rgb[256 * 3]);
+#ifdef BW_WATCH
+// The watch returns timing for the current frame through its mailbox.
 void display_present(const uint8_t *screen, int text_dirty, display_timing_t *timing);
+#else
+// Wait for the previous frame before reusing its palette and text strips.
+void display_wait(display_timing_t *timing);
+void display_present(const uint8_t *screen, int text_dirty);
+#endif
 
 #endif

@@ -10,6 +10,19 @@
 extern uint8_t __zone_start[];
 extern uint8_t __zone_end[];
 
+#ifndef BW_WATCH
+// Keep the drawing buffer and frequently sampled flats in the EVB's DTCM.
+// The GPU reads a separate copy in the display pool.
+uint8_t dg_video_buffer[DISPLAY_SCREEN_W * DISPLAY_SCREEN_H] __attribute__((aligned(32)));
+static uint8_t flat_cache[16 * 4096] __attribute__((aligned(32)));
+
+void *DG_FlatCache(unsigned int *bytes)
+{
+    *bytes = sizeof(flat_cache);
+    return flat_cache;
+}
+#endif
+
 void DG_Init(void)
 {
     display_init();
@@ -20,6 +33,10 @@ void DG_DrawFrame(void)
     uint64_t t0 = board_ticks_us();
     display_timing_t timing;
 
+#ifndef BW_WATCH
+    // The previous GPU submission still owns the palette and text until it finishes.
+    display_wait(&timing);
+#endif
     if (palette_changed)
     {
         uint32_t xrgb[256];
@@ -33,7 +50,11 @@ void DG_DrawFrame(void)
     }
 
     int text_dirty = metrics_update(t0);
+#ifdef BW_WATCH
     display_present((const uint8_t *)DG_ScreenBuffer, text_dirty, &timing);
+#else
+    display_present((const uint8_t *)DG_ScreenBuffer, text_dirty);
+#endif
     metrics_frame(&timing, (uint32_t)(board_ticks_us() - t0));
 }
 
@@ -44,9 +65,7 @@ void DG_SleepMs(uint32_t ms)
 #ifdef BW_WATCH
     board_delay_ms(ms);
 #else
-    while (board_ticks_us() - start < (uint64_t)ms * 1000)
-    {
-    }
+    board_sleep_until_us(start + (uint64_t)ms * 1000);
 #endif
     metrics_sleep((uint32_t)(board_ticks_us() - start));
 }
@@ -84,6 +103,7 @@ void platform_exit(int code, const char *last_line)
     int tics, realtics;
     display_timing_t timing;
 
+    display_wait(&timing);
     if (sscanf(last_line, "timed %d gametics in %d realtics", &tics, &realtics) == 2 && tics > 0 && realtics > 0)
     {
         unsigned fps_x10 = (unsigned)(((uint64_t)tics * 350 + realtics / 2) / realtics);
@@ -99,6 +119,7 @@ void platform_exit(int code, const char *last_line)
         snprintf(top, sizeof(top), "EXIT %d", code);
         metrics_show_message("", top, last_line, "");
     }
-    display_present((const uint8_t *)DG_ScreenBuffer, 1, &timing);
+    display_present((const uint8_t *)DG_ScreenBuffer, 1);
+    display_wait(&timing);
 #endif
 }

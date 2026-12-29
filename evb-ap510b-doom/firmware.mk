@@ -72,10 +72,15 @@ AMBIQ_CFLAGS := -DPART_apollo510 -DAM_PACKAGE_BGA -DAM_PART_APOLLO510 -DBAREMETA
 VENDOR_CFLAGS := $(AMBIQ_CFLAGS) -Wno-builtin-declaration-mismatch
 
 DOOM_CFLAGS := -DCMAP256 -DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 -DDG_STATIC_ZONE -DDG_MEM_WAD -I$(DOOM)
+ifneq ($(BW),1)
+# Only the EVB owns the DTCM buffers and the GPU pipeline.
+DOOM_CFLAGS += -DDG_VIDEO_BUFFER=dg_video_buffer -DDG_FAST_DRAWERS -DDG_FAST_COLORMAPS=8704 -DDG_FLAT_CACHE=DG_FlatCache
+endif
 
 PORT_CFLAGS := -Wall -Wextra -Wno-unused-parameter -Isrc -I$(GEN) $(DOOM_CFLAGS) $(AMBIQ_CFLAGS)
 
-LDFLAGS := $(ARCH) -nostartfiles -static -T src/linker.ld --specs=nano.specs --specs=nosys.specs -u _printf_float \
+# Full newlib provides faster bulk copies on the EVB.
+LDFLAGS := $(ARCH) -nostartfiles -static -T src/linker.ld --specs=nosys.specs \
     -Wl,--gc-sections,--entry,Reset_Handler,-Map,$(BUILD)/doom.map,--print-memory-usage,--no-warn-rwx-segments
 LDLIBS := -Wl,--start-group $(LIBS) -lm -lc -lgcc -Wl,--end-group
 
@@ -94,7 +99,7 @@ OBJS := $(DOOM_OBJ) $(PORT_OBJ) $(AMBIQ_OBJ)
 
 ifeq ($(BW),1)
 all: bw-image
-$(OBJS): firmware.mk bw/target.mk
+$(OBJS): bw/target.mk
 # The watch guest needs no HAL, CMSIS or NemaGFX.
 vendors:
 else
@@ -112,6 +117,9 @@ endif
 
 # Compatibility for callers of the old dependency target.
 submodules: vendors
+
+# A change in the rendering flags must also rebuild existing object files.
+$(OBJS): firmware.mk
 
 toolchain: $(CC)
 

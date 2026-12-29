@@ -1,6 +1,6 @@
 # Doom on the Apollo510 EVB
 
-**Doom running bare-metal on the Ambiq Apollo510 EVB (Cortex-M55) at 35 FPS, about 25% CPU load**
+**Bare-metal Doom on the Ambiq Apollo510 EVB (Cortex-M55) with a 35 FPS attract loop.**
 
 The board boots into Doom's attract loop
 (title screen, then demos 1–3) on the round AMOLED, with live metrics above and below the picture. No input and no sound.
@@ -78,18 +78,19 @@ Updated once per second, also printed on SWO:
 | Metric     | Meaning                                                        |
 |------------|----------------------------------------------------------------|
 | `FPS`      | frames per second (the attract loop is capped at 35)           |
-| `CPU LOAD` | time not sleeping                                              |
-| `GAME`     | ms Doom spends per frame                                       |
-| `GPU`      | ms the GPU spends scaling the frame through the palette        |
-| `DSI`      | ms waiting for the previous frame to finish going to the panel |
+| `CPU LOAD` | percentage of time outside the game's sleep calls              |
+| `GAME`     | ms of game work per frame                                      |
+| `GPU`      | ms waiting for the GPU to finish the previous frame            |
+| `DSI`      | ms waiting for the previous panel transfer                     |
 | `ZONE`     | free Doom zone memory                                          |
-
-Measured: the attract loop holds 35 FPS at about 25 % CPU load; `-timedemo demo1` runs at about 87 fps.
 
 ## How it works
 
-- Doom renders its 320x200 8-bit screen on the CPU. The GPU scales it to 360x270 through the 256-colour palette into one of
-  two 468x468 RGB888 framebuffers, and the display controller sends that frame over MIPI DSI while Doom renders the next one.
+- The EVB keeps the 320×200 drawing buffer, light tables and 16 recently used floor and ceiling textures in fast
+  CPU memory (DTCM). The column and span loops process four pixels at a time.
+- The CPU copies each finished frame to memory the GPU can read. While the CPU draws the next frame, the GPU scales
+  the copy to 360×270 in one of two 468×468 RGB888 buffers. The display controller sends the other buffer over MIPI DSI.
+- The system timer wakes the CPU between game ticks. The Bridger Watch target keeps its own sleep and display calls.
 - `tools/wadprep.py` turns `doom1.wad` into `build/wad.bin`: sound and music data dropped, lumps 4-byte aligned, plus a CRC32
   header the firmware checks at boot. The WAD stays in MRAM and Doom reads lumps from there in place; the MPU makes it
   read-only.
