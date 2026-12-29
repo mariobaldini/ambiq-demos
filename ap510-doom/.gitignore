@@ -55,6 +55,7 @@ dkms.conf
 *.dwo
 
 # Build output and downloads
+/ambiq/
 build/
 tools/arm-gnu-toolchain-*/
 tools/*.tar.xz

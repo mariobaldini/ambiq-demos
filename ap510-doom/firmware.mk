@@ -1,4 +1,5 @@
-# Firmware build. Runs inside the build container (see Makefile); every path is relative to the repo root.
+# Paths are relative to the Doom demo, both on the host and in /work.
+include tools/revision.mk
 
 BUILD := $(if $(filter 1,$(BW)),build/bw,build)
 OBJ   := $(BUILD)/obj
@@ -88,23 +89,29 @@ PORT_OBJ  := $(call obj,$(PORT_SRC))
 AMBIQ_OBJ := $(call obj,$(HAL_SRC) $(NEMA_PORT_SRC))
 OBJS := $(DOOM_OBJ) $(PORT_OBJ) $(AMBIQ_OBJ)
 
-.PHONY: all submodules toolchain flash reset swo
+.PHONY: all vendors submodules toolchain flash reset swo
 .DELETE_ON_ERROR:
 
 ifeq ($(BW),1)
 all: bw-image
 $(OBJS): firmware.mk bw/target.mk
-# No HAL, CMSIS or NemaGFX submodules required by the guest.
-submodules:
+# The watch guest needs no HAL, CMSIS or NemaGFX.
+vendors:
 else
 all: $(BUILD)/doom.bin $(BUILD)/wad.bin $(BUILD)/flash.jlink $(BUILD)/reset.jlink
 	@$(SIZE) $(BUILD)/doom.elf
 
-submodules:
-	@test -f $(HAL)/mcu/apollo510/am_mcu_apollo.h -a -f $(CMSIS)/CMSIS/Core/Include/core_cm55.h -a -f $(LIBS) || \
-		git submodule update --init --depth 1
+vendors:
+	@sh tools/fetch-vendors.sh
+
+# Parallel Make can visit these prerequisites before the first checkout finishes.
+$(HAL_SRC) $(NEMA_PORT_SRC) $(LIBS): | vendors
+	@test -f "$@" || { echo "Missing $@. Move its vendor checkout aside and retry." >&2; exit 1; }
 
 endif
+
+# Compatibility for callers of the old dependency target.
+submodules: vendors
 
 toolchain: $(CC)
 
@@ -120,17 +127,17 @@ $(CC):
 $(GEN)/build_config.h: FORCE
 	@mkdir -p $(@D)
 	@printf '#define DOOM_ARGS "%s"\n#define BUILD_ID "%s"\n' '$(DOOM_ARGS)' \
-		"$$(git describe --always --dirty 2>/dev/null || echo unknown)" > $@.tmp
+		'$(REVISION)' > $@.tmp
 	@cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@
 
 FORCE:
 
-$(DOOM_OBJ): $(OBJ)/%.o: %.c | toolchain submodules
+$(DOOM_OBJ): $(OBJ)/%.o: %.c | toolchain vendors
 	@mkdir -p $(@D)
 	@echo "cc  $<"
 	@$(CC) $(BASE_CFLAGS) $(DOOM_CFLAGS) -c $< -o $@
 
-$(PORT_OBJ): $(OBJ)/%.o: %.c $(GEN)/build_config.h | toolchain submodules
+$(PORT_OBJ): $(OBJ)/%.o: %.c $(GEN)/build_config.h | toolchain vendors
 	@mkdir -p $(@D)
 	@echo "cc  $<"
 	@$(CC) $(BASE_CFLAGS) $(PORT_CFLAGS) -c $< -o $@
@@ -139,12 +146,12 @@ $(PORT_OBJ): $(OBJ)/%.o: %.c $(GEN)/build_config.h | toolchain submodules
 $(call obj,$(NEMA_PORT_SRC)): VENDOR_CFLAGS += -Isrc/zephyr_compat -DCONFIG_MIPI_DSI_AMBIQ -DSOC_SERIES_APOLLO5X \
     -DCONFIG_NEMADC_WAIT_DC_VSYNC_TIMEOUT_MS=1000
 
-$(AMBIQ_OBJ): $(OBJ)/%.o: %.c | toolchain submodules
+$(AMBIQ_OBJ): $(OBJ)/%.o: %.c | toolchain vendors
 	@mkdir -p $(@D)
 	@echo "cc  $<"
 	@$(CC) $(BASE_CFLAGS) $(VENDOR_CFLAGS) -c $< -o $@
 
-$(BUILD)/doom.elf: $(OBJS) $(if $(filter 1,$(BW)),bw/linker.ld,src/linker.ld)
+$(BUILD)/doom.elf: $(OBJS) $(LIBS) $(if $(filter 1,$(BW)),bw/linker.ld,src/linker.ld)
 	@echo "ld  $@"
 	@$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 

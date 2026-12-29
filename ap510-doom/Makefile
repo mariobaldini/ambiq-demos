@@ -1,4 +1,5 @@
-# Host entry point. Everything except docker itself runs inside the build container, as the host user.
+# Only this folder is mounted in the EVB container, so resolve the revision on the host.
+include tools/revision.mk
 
 DOCKER ?= docker
 IMAGE  := ambiq-ap510-doom:$(shell sha256sum tools/Dockerfile | cut -c1-12)
@@ -12,13 +13,13 @@ RUN := $(DOCKER) run --rm --init --user $(shell id -u):$(shell id -g) -e HOME=/w
        -v "$(CURDIR)":/work -w /work --security-opt label=disable
 USB := -v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule='c 189:* rmw'
 TTY := $(shell test -t 0 && echo -it)
-FW  := make -f firmware.mk --no-print-directory DOOM_ARGS='$(DOOM_ARGS)' JLINK_SN='$(JLINK_SN)'
+FW  := make -f firmware.mk --no-print-directory REVISION='$(REVISION)' DOOM_ARGS='$(DOOM_ARGS)' JLINK_SN='$(JLINK_SN)'
 
 .PHONY: help setup build flash reset swo clean check-docker check-udev image
 
 help:
 	@echo "make setup       check docker + J-Link udev rule, build the image, then build"
-	@echo "make build       firmware + WAD into build/ (fetches submodules, toolchain, WAD on first run)"
+	@echo "make build       firmware + WAD into build/ (fetches vendor sources, toolchain, WAD on first run)"
 	@echo "make bw          RAM-only BW watch app in build/bw/doom.bin"
 	@echo "make flash       build, then program the EVB (app + WAD)"
 	@echo "make reset       reset the board"

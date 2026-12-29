@@ -1,0 +1,17 @@
+#include <zephyr/dt-bindings/display/panel.h>
+&co5300 {
+    pixel-format = <PANEL_PIXEL_FORMAT_RGB_565>;
+    x-offset = <6>;
+};
+&mipi_dsi {
+    phy-clock = <144000000>;
+};
+
+/* Use only the fitted 512 Mbit part within the larger MSPI aperture. */
+&xip0 {
+    reg = <0x60000000 0x04000000>;
+};
+&chsc5x {
+    screen-width = <466>;
+    screen-height = <466>;
+};

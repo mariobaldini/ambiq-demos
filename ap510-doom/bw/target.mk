@@ -14,4 +14,4 @@ bw-image: $(BUILD)/doom.bin
 	@$(SIZE) $(BUILD)/doom.elf
 
 $(BUILD)/doom.bin: $(BUILD)/code.bin $(BUILD)/wad.bin bw/pack.py $(GEN)/build_config.h
-	python3 -I bw/pack.py $(BUILD) "$$(git describe --always --dirty)"
+	python3 -I bw/pack.py $(BUILD) '$(REVISION)'

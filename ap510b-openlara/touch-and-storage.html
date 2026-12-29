@@ -1,0 +1,206 @@
+<div id="ap510b-one-level">
+<style>
+#ap510b-one-level {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#15212c,#edf3f8));
+  --soft: var(--muted-foreground, light-dark(#5a6875,#afbdc8));
+  --line: var(--border,light-dark(#d6dfe5,#46535f));
+  --blue-ink: var(--viz-series-1,light-dark(#1663ae,#67adf3));
+  --teal-ink: var(--viz-series-2,light-dark(#168273,#52c9af));
+  --neutral: color-mix(in srgb,var(--ink) 16%,transparent);
+  container-type:inline-size;color:var(--ink);font:400 14px/1.4 system-ui,sans-serif;
+  user-select:none;-webkit-user-select:none
+}
+#ap510b-one-level .demo {display:grid;grid-template-columns:minmax(205px, 1fr) minmax(218px,1.09fr);align-items:center;gap:26px;padding:12px 2px 20px}
+#ap510b-one-level .wheel {position:relative;width:min(100%,276px);aspect-ratio:1;justify-self:center;touch-action:none;border-radius:50%;-webkit-tap-highlight-color:transparent}
+#ap510b-one-level .wheel svg {display:block;width:100%;height:100%;overflow:visible}
+#ap510b-one-level .zone {fill:color-mix(in srgb,var(--blue-ink) 10%,transparent)}
+#ap510b-one-level .zone.lit {fill:color-mix(in srgb,var(--blue-ink) 38%,transparent)}
+#ap510b-one-level .cursor {fill:color-mix(in srgb,var(--blue-ink) 14%,transparent);stroke:var(--blue-ink);stroke-width:2;pointer-events:none}
+#ap510b-one-level .arrow {stroke:var(--blue-ink);stroke-width:5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#ap510b-one-level .slot {position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+#ap510b-one-level .n {top:22%;left:50%}
+#ap510b-one-level .s {top:78%;left:50%}
+#ap510b-one-level .w {top:50%;left:23%}
+#ap510b-one-level .e {top:50%;left:77%}
+#ap510b-one-level .info {display:grid;gap:12px;min-width:0}
+#ap510b-one-level .sub {color:var(--soft);font-size:12px}
+#ap510b-one-level .readout {font-weight:500;font-size:22px;line-height:1.35}
+#ap510b-one-level dl {margin:0}
+#ap510b-one-level .row {display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#ap510b-one-level dl .row {padding:8px 0;border-top:1px solid var(--line)}
+#ap510b-one-level dd {margin:0;text-align:right;font-weight:500}
+#ap510b-one-level .storage {display:grid;gap:10px;border-top:1px solid var(--line);padding:16px 2px 4px}
+#ap510b-one-level .track {display:flex;width:100%;height:15px;overflow:hidden;border-radius:4px;gap:2px}
+#ap510b-one-level .parts {display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-size:12px}
+#ap510b-one-level .parts span {display:inline-flex;align-items:center;gap:6px}
+#ap510b-one-level .key {display:inline-block;width:10px;height:10px;border-radius:2px}
+#ap510b-one-level .sw {background:var(--blue-ink)}
+#ap510b-one-level .lev {background:var(--teal-ink)}
+#ap510b-one-level .free {background:var(--neutral)}
+#ap510b-one-level .caption {font-weight:500}
+@container (max-width:490px) {
+  #ap510b-one-level .demo {grid-template-columns:1fr;gap:14px;padding-top:4px}
+  #ap510b-one-level .wheel {width:min(100%,244px)}
+  #ap510b-one-level .info {gap:7px}
+  #ap510b-one-level .readout {font-size:19px}
+  #ap510b-one-level .status {display:flex;align-items:baseline;justify-content:space-between;gap:5px}
+  #ap510b-one-level .parts {row-gap:6px}
+}
+</style>
+<div class="demo">
+  <div class="wheel cursor-interaction" role="group" aria-label="Touch simulator. Hold a direction, slide to steer, tap to jump or double tap to shoot. Keyboard users can press and hold Space on a direction.">
+    <svg viewBox="0 0 466 466" aria-hidden="true" focusable="false">
+      <g transform="translate(233 233)">
+        <circle r="232" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+        <path data-zone="17" class="zone" d="M-161 -164 A230 230 0 0 1 161 -164 L29 -32 A43 43 0 0 0 -29 -32 Z"/>
+        <path data-zone="8" class="zone" transform="rotate(90)" d="M-161 -164 A230 230 0 0 1 161 -164 L29 -32 A43 43 0 0 0 -29 -32 Z"/>
+        <path data-zone="18" class="zone" transform="rotate(180)" d="M-161 -164 A230 230 0 0 1 161 -164 L29 -32 A43 43 0 0 0 -29 -32 Z"/>
+        <path data-zone="4" class="zone" transform="rotate(270)" d="M-161 -164 A230 230 0 0 1 161 -164 L29 -32 A43 43 0 0 0 -29 -32 Z"/>
+        <g class="arrow">
+          <path d="M-12 -177 L0 -189 L12 -177"/>
+          <path d="M-12 177 L0 189 L12 177"/>
+          <path d="M-177 -12 L-189 0 L-177 12"/>
+          <path d="M177 -12 L189 0 L177 12"/>
+        </g>
+        <circle r="41" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <circle r="6" fill="var(--soft)"/>
+        <circle class="timer" r="37" transform="rotate(-90)" pathLength="1" stroke="var(--blue-ink)" fill="none" stroke-width="5" stroke-dasharray="0 1"/>
+      </g>
+      <circle class="cursor" cx="233" cy="233" r="13" visibility="hidden"/>
+    </svg>
+    <div class="slot n"><button type="button" class="btn btn-ghost" data-x="233" data-y="85" aria-label="Hold to walk forward">Forward</button></div>
+    <div class="slot w"><button type="button" class="btn btn-ghost" data-x="85" data-y="233" aria-label="Hold to turn left">Left</button></div>
+    <div class="slot e"><button type="button" class="btn btn-ghost" data-x="381" data-y="233" aria-label="Hold to turn right">Right</button></div>
+    <div class="slot s"><button type="button" class="btn btn-ghost" data-x="233" data-y="381" aria-label="Hold to walk back">Back</button></div>
+  </div>
+  <div class="info">
+    <div class="status">
+      <div class="sub">Touch simulator</div>
+      <div class="readout" aria-live="polite">Ready</div>
+    </div>
+    <dl>
+      <div class="row"><dt>Hold <span class="sub">140 ms</span></dt><dd>Walk or turn</dd></div>
+      <div class="row"><dt>Single tap</dt><dd>Jump</dd></div>
+      <div class="row"><dt>Double tap <span class="sub">230 ms</span></dt><dd>Shoot</dd></div>
+    </dl>
+  </div>
+</div>
+<div class="storage">
+  <div class="row"><div class="caption">AP510B internal storage</div><div class="sub">4,000 KiB available</div></div>
+  <div class="track" role="img" aria-label="Speed build. 17.46 percent for the engine and board, 61.86 percent reserved for the level, 20.68 percent free.">
+    <i class="sw" style="flex:715194"></i><i class="lev" style="flex:2533634"></i><i class="free" style="flex:847172"></i>
+  </div>
+  <div class="parts tabular-nums">
+    <span><i class="key sw"></i>Firmware 698 KiB</span>
+    <span><i class="key lev"></i>Level reservation 2.42 MiB</span>
+    <span><i class="key free"></i>Free 827 KiB</span>
+  </div>
+</div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("ap510b-one-level");
+  const dial = root.querySelector(".wheel");
+  const ring = root.querySelector(".timer");
+  const cursor = root.querySelector(".cursor");
+  const result = root.querySelector(".readout");
+  const zones = Array.from(root.querySelectorAll(".zone"));
+  const binary = "AGFzbQEAAAABIQZgBH9/f38AYAV/f39/fwBgAn9/AGABfwBgAX8Bf2AAAAMHBgABAgMEBQUDAQARByYEBm1lbW9yeQIAB2NvbnRhY3QAAAZzYW1wbGUABAZjYW5jZWwABQqtBwYZAEGAgMCAACAAIAFBAEcgAiADEIGAgIAAC+ADAQJ/AkACQCACRQ0AAkACQCAEQdEDSg0AIANB0QNKDQAgBCADckF/Sg0BCyAAQQA6ACYgAEEAOwEkIABBADYCICAAQgA3AhggAEIANwIQIABCADcCCCAAQgA3AgAPCyAAIAEQgoCAgAAgACAENgIQIAAgAzYCDAJAAkAgAC0AAEEBRw0AIAAtAAEhAiAAKAIYIQUgACgCFCEGDAELQQAhAkEAIQUCQCAALQACQQFHDQBBASEFIAQgACgCIGsiBiAGbCADIAAoAhxrIgYgBmxqQeUWSQ0AIABBAToAJUEAIQUgAEEAOgACCyAAIAQ2AhggACADNgIUIAAgATYCBCAAQQE6AAAgACAFOgADIAQhBSADIQYLIAAgAiAEIAVrIgQgBGwgAyAGayIEIARsakGQA0tyIgQ6AAECQCAEQf8BcUUNACAALQADQQFHDQAgAEEBOgAlIABBADsBAgsgASAAKAIEa0GMAUkNASAAEIOAgIAADwsgACABEIKAgIAAIAAtAABBAUcNACAAQQA6ACQgAEEAOgAAIAEgACgCBGtBiwFLDQAgAC0AAQ0AAkAgAC0AA0EBRw0AIABBAToAJiAAQQA7AQIPCyAAIAE2AgggAEEBOgACIAAgACkCFDcCHAsLcAACQCAALQAAQQFHDQAgASAAKAIEa0GMAUkNAAJAIAAtAANBAUcNACAAQQE6ACUgAEEAOwECCyAAEIOAgIAACwJAIAAtAAJBAUcNACAALQADDQAgASAAKAIIa0HmAUkNACAAQQE6ACUgAEEAOwECCwugAQEFf0EAIQECQCAAKAIQIgJBl35qIgMgA2wgACgCDCIEQZd+aiIFIAVsakHlDUkNAEHpASAEayAFIARB6QFIIgQbIgFB6QEgAmsgAyACQekBSCICGyIDSiEFAkAgASADa0ELSg0AIAMgAWtBC0oNACAALQAkIgFFDQAgAUEMcUEARyEFC0EEQQggBBtBEUESIAIbIAUbIQELIAAgAToAJAtMAQF/QYCAwIAAIAAQgoCAgABBAC0ApYDAgAAhAEEALQCmgMCAACEBQQBBADsApYDAgAAgAEEFdEEALQCkgMCAAHIgAUEHdHJB/wFxC08AQQBCADcCmIDAgABBAEIANwKQgMCAAEEAQgA3AoiAwIAAQQBCADcCgIDAgABBAEEAOgCmgMCAAEEAQQA7AaSAwIAAQQBBADYCoIDAgAAL";
+  const pad = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(binary), c => c.charCodeAt(0)))).exports;
+  const names = {17:"Walk forward",18:"Walk back",4:"Turn left",8:"Turn right",32:"Jump",128:"Shoot"};
+  let active = null, pressed = 0, released = -1000, task = 0, flash = 0;
+  const now = () => Math.floor(performance.now());
+  function status(name, mask) {
+    if (result.textContent !== name) result.textContent = name;
+    for (const node of zones) node.classList.toggle("lit", Number(node.dataset.zone) === mask);
+  }
+  function show(x,y) {
+    cursor.setAttribute("cx",x);
+    cursor.setAttribute("cy",y);
+    cursor.setAttribute("visibility","visible");
+  }
+  function refresh() {
+    cancelAnimationFrame(task);
+    const t = now();
+    const v = pad.sample(t);
+    const elapsed = active !== null ? t-pressed : t-released;
+    const k = active !== null ? Math.min(1,elapsed/140) : Math.max(0,1-elapsed/230);
+    ring.setAttribute("stroke-dasharray", k+" 1");
+    if (v & 160) {
+      const fired = (v & 128) !== 0;
+      status(fired ? names[128] : names[32], 0);
+      flash = t + 850;
+      released = -1000;
+      ring.setAttribute("stroke-dasharray","0 1");
+    } else if (active !== null) {
+      status(names[v] || (elapsed < 140 ? "Touch down" : "Neutral"), v);
+    } else if (t < flash) {
+      task = requestAnimationFrame(refresh);
+      return;
+    } else if (elapsed < 230) {
+      status("Tap detected",0);
+    } else {
+      status("Ready",0);
+      return;
+    }
+    task = requestAnimationFrame(refresh);
+  }
+  function press(id,x,y) {
+    if (active !== null) return;
+    active = id;
+    pressed = now();
+    flash = 0;
+    pad.contact(pressed,1,x,y);
+    show(x,y);
+    refresh();
+  }
+  function lift(id) {
+    if (id !== active) return;
+    const t = now();
+    released = t - pressed < 140 ? t : -1000;
+    active = null;
+    cursor.setAttribute("visibility","hidden");
+    pad.contact(t,0,0,0);
+    refresh();
+  }
+  function cancel() {
+    pad.cancel();
+    active = null;
+    released = -1000;
+    flash = 0;
+    cursor.setAttribute("visibility","hidden");
+    refresh();
+  }
+  function point(e) {
+    const box = dial.getBoundingClientRect();
+    const coord = v => Math.max(0,Math.min(465,Math.floor(466*v)));
+    return [coord((e.clientX-box.left)/box.width),coord((e.clientY-box.top)/box.height)];
+  }
+  dial.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || active !== null || !e.isPrimary) return;
+    dial.setPointerCapture(e.pointerId);
+    press(e.pointerId,...point(e));
+  });
+  dial.addEventListener("pointermove", e => {
+    if (e.pointerId !== active) return;
+    const [x,y] = point(e);
+    pad.contact(now(),1,x,y);
+    show(x,y);
+  });
+  dial.addEventListener("pointerup",e => lift(e.pointerId));
+  for (const name of ["pointercancel","lostpointercapture"]) {
+    dial.addEventListener(name, e => { if (active === e.pointerId) cancel(); });
+  }
+  dial.addEventListener("contextmenu", e => e.preventDefault());
+  dial.addEventListener("keydown", e => {
+    const button = e.target.closest("button");
+    if (!button || ![" ","Enter"].includes(e.key)) return;
+    e.preventDefault();
+    if (!e.repeat) press("kbd",Number(button.dataset.x),Number(button.dataset.y));
+  });
+  dial.addEventListener("keyup", e => { if ([" ","Enter"].includes(e.key)) lift("kbd"); });
+  dial.addEventListener("focusout", () => { if (active === "kbd") cancel(); });
+  window.addEventListener("blur",cancel);
+})();
+</script>

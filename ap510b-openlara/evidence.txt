@@ -1,0 +1,94 @@
+OpenLara on AP510B Rev 2.0 | 2026-12-29 | build and host tests only
+make check
+Ambiq Zephyr 3f92dee029afd0b1cc559b3d9e97e4f3dff423e8
+Ambiq HAL 9fa0890b7020a52fa5840d4afc561fbf8091420f
+arm-zephyr-eabi-gcc (Zephyr SDK 0.17.4) 12.2.0
+g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+QEMU emulator version 11.1.4 (qemu-11.1.4-1.fc45)
+
+Earlier Apollo510B EVB Rev 2.0 bench observations from haltk 41ffd98fd98fedfd78276bf667e78e3efd34969f
+2026-12-25  U11 eMMC absent, 64 MiB PSRAM passed the full memory tests.
+2026-12-27  Full-frame 468 x 468 RGB565 DSI transfer took 12.8 ms in the ReleaseSafe scene test.
+These measurements predate the OpenLara study.
+
+PASS OpenLara source 7372f72b33647887839ac685f8fedf994c233cfd
+bash build.sh board
+Memory region         Used Size  Region Size  %age Used
+           FLASH:     3111564 B      4032 KB     75.36%
+             RAM:      417676 B      1536 KB     26.56%
+            ITCM:          28 B       256 KB      0.01%
+            DTCM:         16 KB       496 KB      3.23%
+            XIP0:         32 MB        64 MB     50.00%
+            XIP1:          0 GB        64 MB      0.00%
+            XIP2:          0 GB        64 MB      0.00%
+            XIP3:          0 GB       128 MB      0.00%
+   SRAM_NO_CACHE:      728608 B      1536 KB     46.32%
+        IDT_LIST:          0 GB        32 KB      0.00%
+bash build.sh speed
+Memory region         Used Size  Region Size  %age Used
+           FLASH:     3248828 B      4032 KB     78.69%
+             RAM:      417796 B      1536 KB     26.56%
+            ITCM:          28 B       256 KB      0.01%
+            DTCM:         16 KB       496 KB      3.23%
+            XIP0:         32 MB        64 MB     50.00%
+            XIP1:          0 GB        64 MB      0.00%
+            XIP2:          0 GB        64 MB      0.00%
+            XIP3:          0 GB       128 MB      0.00%
+   SRAM_NO_CACHE:      728608 B      1536 KB     46.32%
+        IDT_LIST:          0 GB        32 KB      0.00%
+bash build.sh m55
+Memory region         Used Size  Region Size  %age Used
+           FLASH:      222976 B       512 KB     42.53%
+             RAM:      507120 B         4 MB     12.09%
+            ITCM:          0 GB       512 KB      0.00%
+            SRAM:          0 GB         2 MB      0.00%
+            DTCM:          0 GB       512 KB      0.00%
+           ISRAM:          0 GB         4 MB      0.00%
+ NULL_PTR_DETECT:          0 GB         1 KB      0.00%
+            DDR4:         32 MB       256 MB     12.50%
+        IDT_LIST:          0 GB        32 KB      0.00%
+bash tests/host.sh
+PASS holds, slide, dead zone, tap timing, cancel, clock wrap and fire sequencing
+replay 0: 240 ticks, 120 frames, hash 54eff90f, jump 1 draw 1 fire 1
+replay 1: 240 ticks, 120 frames, hash 54eff90f, jump 1 draw 1 fire 1
+PASS OpenLara input, RGB565, one-finger controls and return to replay
+python3 -I tests/verify.py
+PASS board MRAM 0x00410000..0x00707a8c (end exclusive)
+  image 3,111,564 B = 577,930 B + 2,533,634 B empty slot
+  free 984,436 B before 0x007f8000
+  RGB565 153,600 + 438,048 B in SSRAM, 32 MiB reserved in PSRAM
+  SHA256 f0e943934321b2fd82bbb3d7a0e1dd5e4e7f57c84bdfa6187068e7b210003c68
+PASS speed MRAM 0x00410000..0x007292bc (end exclusive)
+  image 3,248,828 B = 715,194 B + 2,533,634 B empty slot
+  free 847,172 B before 0x007f8000
+  RGB565 153,600 + 438,048 B in SSRAM, 32 MiB reserved in PSRAM
+  SHA256 29cae2120042780e58b225a758e7d9859d26a2a92f1ab43c160deaf933510584
+replay 0: 240 ticks, 120 frames, hash 54eff90f, jump 1 draw 1 fire 1
+replay 1: 240 ticks, 120 frames, hash 54eff90f, jump 1 draw 1 fire 1
+PASS Cortex-M55 emulation, including allocator and gesture tests
+  QEMU SHA256 28306522f1b87e105bb2df2092557af2c8fd807bfa540c352ecf66a78831654b
+
+Selected linked symbols in the speed build
+20200000 00025800 b frame
+0043b89d 000004de W TR::Level::loadTR1_PC(Stream&)
+0042f059 000001ac T GAPI::drawTriangle(unsigned short*)
+00467cb5 000000f8 T Game::updateTick()
+00467bc1 000000f4 T Game::init(Stream*)
+00423549 0000012c T Game::render()
+00410af9 00000510 T Input::update()
+0042e9c9 000000c0 T Input::setDown(InputKey, bool, int)
+004806db 00000004 T __wrap__ZdaPv
+004806d7 00000004 T __wrap__ZdlPv
+004806d3 00000004 T __wrap__Znaj
+004806cb 00000008 T __wrap__Znwj
+00410000 T _vector_table
+60000000 02000000 b arena
+0046c239 00000124 t chsc5x_init
+004818ef 000000c4 t co5300_write
+00485640 0026a902 R level_placeholder
+004823cd 0000027a t memc_mspi_aps_z8_init
+20225800 0006af20 b panel
+00467f01 000000bc T study_level
+
+A separate build directory with OPENLARA pointing outside the project passed make -j2 check.
+The board, speed and M55 binaries compared byte for byte equal with cmp.
