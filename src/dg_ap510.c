@@ -41,9 +41,13 @@ void DG_SleepMs(uint32_t ms)
 {
     uint64_t start = board_ticks_us();
 
+#ifdef BW_WATCH
+    board_delay_ms(ms);
+#else
     while (board_ticks_us() - start < (uint64_t)ms * 1000)
     {
     }
+#endif
     metrics_sleep((uint32_t)(board_ticks_us() - start));
 }
 
@@ -72,6 +76,10 @@ unsigned char *DG_ZoneBase(int *size)
 
 void platform_exit(int code, const char *last_line)
 {
+#ifdef BW_WATCH
+    extern void bw_exit(int status);
+    bw_exit(code);
+#else
     char top[24], bot0[24], bot1[24];
     int tics, realtics;
     display_timing_t timing;
@@ -92,4 +100,5 @@ void platform_exit(int code, const char *last_line)
         metrics_show_message("", top, last_line, "");
     }
     display_present((const uint8_t *)DG_ScreenBuffer, 1, &timing);
+#endif
 }

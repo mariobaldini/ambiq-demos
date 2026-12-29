@@ -118,6 +118,11 @@ static int player_class;
 
 static int GetAdjustedTime(void)
 {
+#ifdef BW_WATCH
+    // No network time adjustment in the stand demo. Share the extended
+    // clock with the game loop instead of narrowing to signed milliseconds.
+    return I_GetTime();
+#else
     int time_ms;
 
     time_ms = I_GetTimeMS();
@@ -131,6 +136,7 @@ static int GetAdjustedTime(void)
     }
 
     return (time_ms * TICRATE) / 1000;
+#endif
 }
 
 static boolean BuildNewTic(void)

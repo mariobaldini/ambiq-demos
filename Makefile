@@ -19,6 +19,7 @@ FW  := make -f firmware.mk --no-print-directory DOOM_ARGS='$(DOOM_ARGS)' JLINK_S
 help:
 	@echo "make setup       check docker + J-Link udev rule, build the image, then build"
 	@echo "make build       firmware + WAD into build/ (fetches submodules, toolchain, WAD on first run)"
+	@echo "make bw          RAM-only BW watch app in build/bw/doom.bin"
 	@echo "make flash       build, then program the EVB (app + WAD)"
 	@echo "make reset       reset the board"
 	@echo "make swo         show the SWO log (Ctrl-C to stop)"
@@ -83,3 +84,8 @@ swo: image
 
 clean:
 	rm -rf build
+
+# Standalone watch application. No board, Docker, J-Link or flashing involved.
+.PHONY: bw
+bw:
+	$(MAKE) -f firmware.mk BW=1 -j$(JOBS) bw-image

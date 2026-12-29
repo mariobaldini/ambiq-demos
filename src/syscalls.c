@@ -7,7 +7,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#ifndef BW_WATCH
 #include "am_mcu_apollo.h"
+#endif
 
 #include "wad_mem.h"
 
@@ -64,11 +66,13 @@ int _write(int fd, const char *buf, int len)
     }
     for (int i = 0; i < len; i++)
     {
+#ifndef BW_WATCH
         if (buf[i] == '\n')
         {
             ITM_SendChar('\r');
         }
         ITM_SendChar((uint32_t)buf[i]);
+#endif
         keep_line(buf[i]);
     }
     return len;
@@ -177,6 +181,10 @@ void _exit(int code)
     platform_exit(code, last_line);
     for (;;)
     {
+#ifdef BW_WATCH
+        __builtin_trap();
+#else
         __WFI();
+#endif
     }
 }

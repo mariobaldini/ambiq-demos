@@ -11,6 +11,22 @@ Longer video on YouTube: [Ambiq AP510 running Doom](https://www.youtube.com/watc
 
 ![Apollo510 EVB with the AP510DISP card showing the Doom title screen](docs/evb-title-screen.jpg)
 
+## Bridger Watch (branch `bw`)
+
+Run `make bw` on Linux with GNU Make, Python 3 and the same Arm compiler and
+WAD inputs as the EVB build. This target runs locally and does not need
+Docker, a probe or the vendor submodules. Copy **only** `build/bw/doom.bin`
+to `0:/demos/doom.bin` on an AC2531 EVT1 running the matching BWDM v1 launcher.
+Select **Doom Demo** in the developer menu. Hold BACK to reset.
+
+Keep the ELF and map for diagnostics. The RAM application contains the
+prepared WAD and has no board startup, vectors, physical storage or GPU
+driver. Its unprivileged entry uses the fixed mailbox in `bw/bw_demo_abi.h`.
+Keep this header in sync with the watch and bump the ABI for incompatible changes.
+The embedded CRC catches damaged copies. Only install trusted builds.
+
+All J-Link targets and the root `build/doom.bin` below are for the EVB only.
+
 ## What you need
 
 - Apollo510 EVB with the AP510DISP display card fitted.

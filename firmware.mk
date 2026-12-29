@@ -1,9 +1,9 @@
 # Firmware build. Runs inside the build container (see Makefile); every path is relative to the repo root.
 
-BUILD := build
+BUILD := $(if $(filter 1,$(BW)),build/bw,build)
 OBJ   := $(BUILD)/obj
 GEN   := $(BUILD)/gen
-DL    := $(BUILD)/dl
+DL    := build/dl
 
 TOOLCHAIN_DIR    := tools/arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi
 TOOLCHAIN_TAR    := tools/arm-gnu-toolchain-13.2.rel1-x86_64-arm-none-eabi.tar.xz
@@ -78,6 +78,10 @@ LDFLAGS := $(ARCH) -nostartfiles -static -T src/linker.ld --specs=nano.specs --s
     -Wl,--gc-sections,--entry,Reset_Handler,-Map,$(BUILD)/doom.map,--print-memory-usage,--no-warn-rwx-segments
 LDLIBS := -Wl,--start-group $(LIBS) -lm -lc -lgcc -Wl,--end-group
 
+ifeq ($(BW),1)
+include bw/target.mk
+endif
+
 obj = $(patsubst %.c,$(OBJ)/%.o,$(patsubst /%,%,$(1)))
 DOOM_OBJ  := $(call obj,$(DOOM_SRC))
 PORT_OBJ  := $(call obj,$(PORT_SRC))
@@ -87,12 +91,20 @@ OBJS := $(DOOM_OBJ) $(PORT_OBJ) $(AMBIQ_OBJ)
 .PHONY: all submodules toolchain flash reset swo
 .DELETE_ON_ERROR:
 
+ifeq ($(BW),1)
+all: bw-image
+$(OBJS): firmware.mk bw/target.mk
+# No HAL, CMSIS or NemaGFX submodules required by the guest.
+submodules:
+else
 all: $(BUILD)/doom.bin $(BUILD)/wad.bin $(BUILD)/flash.jlink $(BUILD)/reset.jlink
 	@$(SIZE) $(BUILD)/doom.elf
 
 submodules:
 	@test -f $(HAL)/mcu/apollo510/am_mcu_apollo.h -a -f $(CMSIS)/CMSIS/Core/Include/core_cm55.h -a -f $(LIBS) || \
 		git submodule update --init --depth 1
+
+endif
 
 toolchain: $(CC)
 
@@ -132,11 +144,15 @@ $(AMBIQ_OBJ): $(OBJ)/%.o: %.c | toolchain submodules
 	@echo "cc  $<"
 	@$(CC) $(BASE_CFLAGS) $(VENDOR_CFLAGS) -c $< -o $@
 
-$(BUILD)/doom.elf: $(OBJS) src/linker.ld
+$(BUILD)/doom.elf: $(OBJS) $(if $(filter 1,$(BW)),bw/linker.ld,src/linker.ld)
 	@echo "ld  $@"
 	@$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 
+ifeq ($(BW),1)
+$(BUILD)/code.bin: $(BUILD)/doom.elf
+else
 $(BUILD)/doom.bin: $(BUILD)/doom.elf
+endif
 	$(OBJCOPY) -O binary $< $@
 
 $(DL)/doom1.wad:
@@ -157,6 +173,7 @@ wad_symbol = $$($(NM) $(BUILD)/doom.elf | awk '$$3 == "$(1)" { print "0x" $$1 }'
 $(BUILD)/wad.bin: $(DL)/doom1.wad tools/wadprep.py $(BUILD)/doom.elf
 	python3 -I tools/wadprep.py --in $< --out $@ --max-size $$(( $(call wad_symbol,__wad_end) - $(call wad_symbol,__wad_start) ))
 
+ifneq ($(BW),1)
 JLINK_CONNECT := device $(JLINK_DEVICE)\nif swd\nspeed 4000\nconnect\n
 # The secure bootloader can park the CPU on a stale debugger-halt request right before jumping to the app. Clearing C_HALT in
 # DHCSR releases it and, unlike a second g, is not an error when the CPU is already running.
@@ -180,5 +197,11 @@ reset: $(BUILD)/reset.jlink
 
 swo:
 	JLinkSWOViewerCLExe -device $(JLINK_DEVICE) -cpufreq $(SWO_CPUFREQ) -swofreq $(SWO_FREQ) -itmport 0
+
+else
+flash reset swo:
+	@echo "BWDM is a RAM application. Install build/bw/doom.bin on eMMC." >&2
+	@exit 1
+endif
 
 -include $(OBJS:.o=.d)

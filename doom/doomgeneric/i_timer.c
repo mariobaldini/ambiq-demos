@@ -42,6 +42,10 @@ int I_GetTicks(void)
 
 int  I_GetTime (void)
 {
+#ifdef BW_WATCH
+    extern uint64_t board_ticks_us(void);
+    return (int)(board_ticks_us() * TICRATE / 1000000ull);
+#else
     uint32_t ticks;
 
     ticks = I_GetTicks();
@@ -52,6 +56,7 @@ int  I_GetTime (void)
     ticks -= basetime;
 
     return (ticks * TICRATE) / 1000;
+#endif
 }
 
 
