@@ -277,6 +277,10 @@ typedef struct mobj_s
     // Thing being chased/attacked for tracers.
     struct mobj_s*	tracer;	
     
+#ifdef DG_SMOOTH
+    fixed_t prev_x, prev_y, prev_z;
+    int prev_tic;
+#endif
 } mobj_t;
 
 

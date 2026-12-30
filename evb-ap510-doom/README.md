@@ -1,107 +1,103 @@
 # Doom on the Apollo510 EVB
 
-**Bare-metal Doom on the Ambiq Apollo510 EVB (Cortex-M55) with a 35 FPS attract loop.**
+Fit the AP510DISP display card to J7 and connect the USB port next to the SEGGER logo.
+The board boots straight into the silent title screen and three looping demos at maximum brightness (255).
 
-The board boots into Doom's attract loop
-(title screen, then demos 1–3) on the round AMOLED, with live metrics above and below the picture. No input and no sound.
+Use this build on the original Apollo510 EVB (`AP510NFA-CBR`). GPIO58 powers the display and GPIO63 resets it.
+The Apollo510B uses GPIO63 for its radio. Use `evb-ap510b-doom` for that board.
 
-<img src="docs/demo.gif" width="480" alt="Doom title screen, screen melt and demo 1 running on the round display">
+## Build and flash
 
-Longer video on YouTube: [Ambiq AP510 running Doom](https://www.youtube.com/watch?v=N9UmPUonLIE)
+On x86-64 Ubuntu or Fedora, start with GNU Make and Git installed. From the demo folder run
 
-![Apollo510 EVB with the AP510DISP card showing the Doom title screen](docs/evb-title-screen.jpg)
+```sh
+cd ~/code/ambiq-demos/evb-ap510-doom
+make setup
+make build
+make flash
+```
+
+Run `make setup` once. It installs missing host packages using apt or dnf, sets up local USB access if needed,
+and runs the first build. If J-Link is missing, setup asks for the [SEGGER license](https://www.segger.com/downloads/jlink/)
+before installing the pinned tools in `tools/jlink/`. For an unattended installation after reviewing and accepting
+the license, run `ACCEPT_SEGGER_LICENSE=yes make setup`. Reconnect the EVB if setup adds a USB rule.
+
+`make build` is useful when you only want the files. **`make flash` already runs the build.** It checks the chip ID,
+programs and verifies `build/doom.bin` and `build/wad.bin`, then restarts the board.
+Select a specific probe with `make flash JLINK_SN=<serial>` when more than one is connected.
+
+| Command | Purpose |
+| --- | --- |
+| `make build` | Build natively without a probe. |
+| `make build-docker` | Build the same files using Docker and Ubuntu 24.04. No USB access is passed into Docker. |
+| `make reset` | Restart the selected EVB. |
+| `make swo` | Read the SWO log. Press Ctrl-C to stop. |
+| `make flash DOOM_ARGS='-timedemo demo1'` | Run a single uncapped benchmark. Replace `demo1` with `demo2` or `demo3`. |
+| `make flash` | Restore normal playback after a benchmark. |
+| `make clean` | Delete `build/`, including the WAD cache. Keep the toolchain and vendors. |
+
+The first native or Docker build uses the [pinned vendors](tools/fetch-vendors.sh) in `ambiq/`,
+Arm GNU 13.2.Rel1 in `tools/` and the shareware `doom1.wad` in `build/dl/`. Cached inputs are reused.
+The build checks the hashes of downloads. Set `JOBS=4` to limit parallel compilation.
+For a manual build, install Bash, GNU Make, Git, curl, CA certificates, Python 3, tar, xz, coreutils,
+awk and diffutils. Flashing also uses J-Link, flock and USB permissions. Docker is optional.
 
 ## Bridger Watch
 
-Run `make bw` from `evb-ap510-doom/` on Linux with GNU Make, Python 3 and the same Arm compiler and
-WAD inputs as the EVB build. This target runs locally without Docker, a probe or the EVB vendor sources.
-Copy **only** `build/bw/doom.bin`
-to `0:/demos/doom.bin` on an AC2531 EVT1 running the matching BWDM v1 launcher.
-Select **Doom Demo** in the developer menu. Hold BACK to reset.
+`make bridger` builds **`build/bridger/doom.bin`** for the AC2531 EVT1 BWDM v1 launcher.
+It runs locally with the Arm toolchain and WAD inputs, without EVB vendors, Docker or J-Link.
+The one file includes the prepared WAD. Keep its matching ELF and map for diagnostics.
 
-Keep the ELF and map for diagnostics. The RAM application contains the
-prepared WAD and has no board startup, vectors, physical storage or GPU
-driver. Its unprivileged entry uses the fixed mailbox in `bw/bw_demo_abi.h`.
-Keep this header in sync with the watch and bump the ABI for incompatible changes.
-The embedded CRC catches damaged copies. Only install trusted builds.
+To refresh the bundled file, set `fw` to your **`mario/doom_demo` checkout** of `bw-firmware` and run
+the following from `evb-ap510-doom/`.
 
-All J-Link targets and `build/doom.bin` below are for the EVB only.
-
-## What you need
-
-Use this firmware only on the original Apollo510 EVB (`AP510NFA-CBR`).
-The Apollo510B EVB uses GPIO63 for its radio and has a different display reset pin.
-For that board, select the `evb-ap510b-doom` demo.
-
-- Apollo510 EVB with the AP510DISP display card fitted.
-- A USB cable from your PC to the EVB's on-board J-Link (the USB-C port next to the SEGGER logo).
-- Linux (Fedora or Ubuntu tested) with `make`, `git` and Docker usable without sudo, and a udev rule that gives your user
-  access to SEGGER probes (USB vendor `1366`). `make setup` checks all of this and prints the exact commands for anything that
-  is missing.
-
-The build runs in a container image built from `tools/Dockerfile`, as your user, so files in `build/` are yours. Building the
-image downloads SEGGER J-Link and **accepts the SEGGER J-Link license** on your behalf.
-
-## Usage
-
-```
-git clone https://github.com/mariobaldini/ambiq-demos.git
-cd ambiq-demos/evb-ap510-doom
-make setup     # once: check docker + udev rule, build the image, build the firmware
-make flash     # build, then program the app and the WAD; the board restarts into Doom
-make swo       # watch the log: boot messages, one metrics line per second (Ctrl-C to stop)
+```sh
+fw="$HOME/bridger/bw-firmware"
+make bridger &&
+    test "$(git -C "$fw" branch --show-current)" = mario/doom_demo &&
+    cmp bw/bw_demo_abi.h "$fw/watch-os/src/apps/misc/doom/logic/bw_demo_abi.h" &&
+    cp build/bridger/doom.bin "$fw/watch-os/resources/device/demos/doom.bin"
 ```
 
-The first EVB build fetches the pinned [vendor sources](tools/fetch-vendors.sh) into `ambiq/`, the Arm toolchain
-into `tools/` and the shareware `doom1.wad` into `build/dl/`. Only this demo folder is mounted in the container.
+The installed file is `0:/demos/doom.bin`. Select **Doom Demo** in the developer menu. Hold BACK to reset.
+Only install trusted files. The CRC checks for damage. Never flash `build/doom.bin` to the watch.
 
-| Target       | What it does                                                        |
-|--------------|---------------------------------------------------------------------|
-| `make setup` | docker + udev checks, build the image, `make build`                 |
-| `make build` | build into `build/`                                                 |
-| `make bw`    | build the Bridger Watch application into `build/bw/`                |
-| `make flash` | build, then program the app and the 3.4 MB WAD (about 20 s)         |
-| `make reset` | reset and start the board                                           |
-| `make swo`   | show the SWO log                                                    |
-| `make clean` | delete `build/` (toolchain, vendor sources and image stay)           |
+| Build | Watch behavior |
+| --- | --- |
+| `make bridger` | Fast drawing, direct 320×200 mailbox output and interpolated gameplay targeting 60 FPS. |
+| `make bridger BRIDGER_SMOOTH=0` | Same output path and drawing improvements with 35 Hz playback. |
+| `make bw` | Original 35 Hz profile in `build/bw/doom.bin`. |
 
-Options:
+The watch application uses clock, sleep and present requests through [BWDM v1](bw/bw_demo_abi.h).
+The watch OS owns the GPU, display, framebuffer addresses and electrical settings. Its GPU scales to
+408×306 on a 408×500 display. New firmware can send just 408×308 pixels when the metrics are unchanged.
+Build it with `make os-raw REV=evt1` at the firmware root. Add `DOOM_PARTIAL=0` to compare full transfers.
+Installing the guest alone on older firmware keeps that firmware's display behavior.
 
-- `DOOM_ARGS='-timedemo demo1'` passes extra Doom arguments (baked into the build). Example: `make flash DOOM_ARGS='-timedemo demo1'`
-  plays demo 1 as fast as possible, then shows the result on screen.
-- `JLINK_SN=<serial>` picks a probe when more than one is connected.
+## Playback and metrics
 
-## On-screen metrics
+Game logic stays at 35 updates per second. During gameplay the renderer interpolates the camera, weapon
+and moving sprites between updates. The EVB uses the panel's refresh signal on GPIO33. A missing signal
+falls back to the game tick rate. Titles, transitions and timedemos keep their own timing.
 
-Updated once per second, also printed on SWO:
+The EVB keeps the 320×200 drawing buffer, lighting tables and 16 frequently used floor and ceiling textures in DTCM.
+The GPU scales the image to 360×270 inside a pair of 468×468 RGB888 buffers. Normal transfers send the aligned
+364×272 game region. A full frame refreshes the two metric strips when they change.
+[WAD preparation](tools/wadprep.py) removes music and sound data, aligns the remaining data and adds a CRC.
 
-| Metric     | Meaning                                                        |
-|------------|----------------------------------------------------------------|
-| `FPS`      | frames per second (the attract loop is capped at 35)           |
-| `CPU LOAD` | percentage of time outside the game's sleep calls              |
-| `GAME`     | ms of game work per frame                                      |
-| `GPU`      | ms waiting for the GPU to finish the previous frame            |
-| `DSI`      | ms waiting for the previous panel transfer                     |
-| `ZONE`     | free Doom zone memory                                          |
+| Metric | On-screen report, updated once per second |
+| --- | --- |
+| `FPS` | Frames submitted per second. An uncapped timedemo measures throughput beyond the panel refresh rate. |
+| `CPU LOAD` | Percentage of time outside sleep calls, including the time spent waiting on hardware. |
+| `GAME` | Milliseconds of game work per frame. |
+| `GPU` | Milliseconds waiting for the GPU. |
+| `DSI` | Milliseconds waiting for or starting the display transfer. |
+| `ZONE` | Free Doom zone memory. |
 
-## How it works
+## Original EVB footage
 
-- The EVB keeps the 320×200 drawing buffer, light tables and 16 recently used floor and ceiling textures in fast
-  CPU memory (DTCM). The column and span loops process four pixels at a time.
-- The CPU copies each finished frame to memory the GPU can read. While the CPU draws the next frame, the GPU scales
-  the copy to 360×270 in one of two 468×468 RGB888 buffers. The display controller sends the other buffer over MIPI DSI.
-- The system timer wakes the CPU between game ticks. The Bridger Watch target keeps its own sleep and display calls.
-- `tools/wadprep.py` turns `doom1.wad` into `build/wad.bin`: sound and music data dropped, lumps 4-byte aligned, plus a CRC32
-  header the firmware checks at boot. The WAD stays in MRAM and Doom reads lumps from there in place; the MPU makes it
-  read-only.
+<img src="docs/demo.gif" width="480" alt="Doom title screen, screen melt and demo 1 running on the round display">
 
-```
-doom/          doomgeneric, with small patches for this port
-ambiq/         Ambiq HAL, CMSIS, NemaGFX (downloaded, ignored)
-bw/            Bridger Watch port, linker script and image packer
-src/           the port: startup, linker script, board, DSI panel, GPU, display, metrics, WAD in MRAM, newlib syscalls
-tools/         Dockerfile, vendor pins, WAD preparation and the downloaded toolchain
-docs/          photos and the demo GIF
-firmware.mk    the build, run inside the container by Makefile
-build/         all output (ignored): doom.elf/.bin/.map, wad.bin, J-Link scripts
-```
+See the longer video on YouTube in [Ambiq AP510 running Doom](https://www.youtube.com/watch?v=N9UmPUonLIE)
+
+![Apollo510 EVB with the AP510DISP card showing the Doom title screen](docs/evb-title-screen.jpg)

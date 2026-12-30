@@ -26,7 +26,7 @@ static int back;
 static int fb_cleared[FB_COUNT];
 static int transfer_pending;
 static int gpu_pending;
-static int frame_ready;
+static enum { FRAME_NONE, FRAME_GAME, FRAME_FULL } frame_ready;
 
 static nema_buffer_t gpu_alloc(int size)
 {
@@ -148,9 +148,8 @@ void display_wait(display_timing_t *timing)
         {
             panel_wait_frame();
         }
-        panel_start_frame(fb[back].base_phys);
-        transfer_pending = 1;
-        frame_ready = 0;
+        transfer_pending = panel_start_frame(fb[back].base_phys, !transfer_pending || frame_ready == FRAME_FULL) == 0;
+        frame_ready = FRAME_NONE;
         back = (back + 1) % FB_COUNT;
     }
     uint64_t t2 = board_ticks_us();
@@ -164,7 +163,7 @@ void display_wait(display_timing_t *timing)
 void display_present(const uint8_t *screen, int text_dirty)
 {
     // 4:3 like the original monitors, and small enough that its corners stay inside the round panel.
-    const int game_w = 360, game_h = 270;
+    const int game_w = PANEL_GAME_WIDTH, game_h = PANEL_GAME_HEIGHT;
     const int game_x = (fb_w - game_w) / 2, game_y = (fb_h - game_h) / 2;
     const int text_w = DISPLAY_TEXT_W * TEXT_SCALE, text_h = DISPLAY_TEXT_H * TEXT_SCALE;
     const int text_x = (fb_w - text_w) / 2;
@@ -202,5 +201,6 @@ void display_present(const uint8_t *screen, int text_dirty)
              text_x, game_y + game_h + 4, text_w, text_h);
     nema_cl_submit(&cl);
     gpu_pending = 1;
-    frame_ready = 1;
+    // The next wait presents this frame, before the next metrics update.
+    frame_ready = text_dirty ? FRAME_FULL : FRAME_GAME;
 }

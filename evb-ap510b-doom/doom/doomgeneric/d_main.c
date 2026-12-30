@@ -73,6 +73,9 @@
 #include "statdump.h"
 
 #include "d_main.h"
+#ifdef DG_SMOOTH
+#include "d_smooth.h"
+#endif
 
 //
 // D-DoomLoop()
@@ -407,7 +410,13 @@ void doomgeneric_Tick()
     // frame syncronous IO operations
     I_StartFrame ();
 
-    TryRunTics (); // will run at least one tic
+#ifdef DG_SMOOTH
+    D_BeginSmoothFrame();
+#endif
+    TryRunTics ();
+#ifdef DG_SMOOTH
+    D_SetFrameFraction();
+#endif
 
     S_UpdateSounds (players[consoleplayer].mo);// move positional sounds
 

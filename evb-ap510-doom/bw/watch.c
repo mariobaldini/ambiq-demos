@@ -1,14 +1,20 @@
 /* Unprivileged BW port. The only interface to the watch is the fixed mailbox. */
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "board.h"
 #include "display.h"
 #include "wad_mem.h"
 #include "bw_demo_abi.h"
+#include "doomgeneric.h"
 
 extern uint8_t __data_load[], __data_start[], __data_end[], __bss_start[], __bss_end[];
-void doomgeneric_Create(int argc, char **argv);
-void doomgeneric_Tick(void);
+#ifdef DG_VIDEO_BUFFER
+_Static_assert(BW_DEMO_SHARED == 0x63c80000u && offsetof(bw_demo_exchange_t, frame) == 32,
+               "Update bw_frame in bw/linker.ld");
+_Static_assert(sizeof(BW_EXCHANGE->frame) == DOOMGENERIC_RESX * DOOMGENERIC_RESY * sizeof(pixel_t),
+               "BWDM requires an indexed 320x200 frame");
+#endif
 
 // Newlib's abort path has no process or OS signal service in this guest.
 int _getpid(void) { return 1; }
@@ -72,6 +78,23 @@ void board_delay_ms(uint32_t ms)
 
 void display_init(void) {}
 
+#ifdef DG_SMOOTH
+/* The supervisor owns the panel. Pace the guest using its extended clock
+ * and yield spare time via BW_SLEEP. Never queue a burst after a stall. */
+int DG_BeginRefresh(void)
+{
+    static uint64_t next;
+    const unsigned period = 16667;
+    uint64_t now = board_ticks_us();
+    if (now < next)
+        DG_SleepMs((uint32_t)(next - now + 999) / 1000);
+    else if (now - next >= period)
+        next = now;
+    next += period;
+    return 1;
+}
+#endif
+
 uint8_t *display_text_strip(int strip)
 {
     return BW_EXCHANGE->strips[strip];
@@ -90,7 +113,10 @@ void display_set_text_palette(const uint8_t rgb[256 * 3])
 
 void display_present(const uint8_t *screen, int text_dirty, display_timing_t *timing)
 {
+#ifndef DG_VIDEO_BUFFER
     memcpy(BW_EXCHANGE->frame, screen, sizeof(BW_EXCHANGE->frame));
+#endif
+    /* BW_PRESENT returns only once the GPU has finished reading the frame. */
     request(BW_PRESENT, 0);
     timing->gpu_us = BW_EXCHANGE->gpu_us;
     timing->dc_wait_us = BW_EXCHANGE->dc_us;

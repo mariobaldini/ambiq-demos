@@ -22,6 +22,9 @@
 #include "p_local.h"
 
 #include "doomstat.h"
+#ifdef DG_SMOOTH
+#include "d_smooth.h"
+#endif
 
 
 int	leveltime;
@@ -138,6 +141,9 @@ void P_Ticker (void)
     }
     
 		
+#ifdef DG_SMOOTH
+    D_CaptureView();
+#endif
     for (i=0 ; i<MAXPLAYERS ; i++)
 	if (playeringame[i])
 	    P_PlayerThink (&players[i]);

@@ -82,7 +82,7 @@ uint32_t board_ticks_ms(void)
 // The core stopped (WFI, normal sleep) until end_us: compare A wakes it, and so does any other interrupt, after which
 // it sleeps again. Interrupts stay masked from setting the compare to the WFI, so a compare that comes first is left
 // pending and ends the WFI at once instead of being missed; its handler runs after.
-void board_sleep_until_us(uint64_t end_us)
+void board_sleep_until_event(uint64_t end_us, volatile const uint32_t *counter, uint32_t observed)
 {
     uint64_t now;
 
@@ -91,10 +91,20 @@ void board_sleep_until_us(uint64_t end_us)
         uint32_t primask = __get_PRIMASK();
 
         __disable_irq();
+        if (counter && *counter != observed)
+        {
+            __set_PRIMASK(primask);
+            break;
+        }
         am_hal_stimer_compare_delta_set(0, (uint32_t)((end_us - now) * (STIMER_HZ / 1000000u)));
         am_hal_sysctrl_sleep(AM_HAL_SYSCTRL_SLEEP_NORMAL);
         __set_PRIMASK(primask);
     }
+}
+
+void board_sleep_until_us(uint64_t end_us)
+{
+    board_sleep_until_event(end_us, NULL, 0);
 }
 
 void board_delay_ms(uint32_t ms)

@@ -1,5 +1,6 @@
 # Paths are relative to the Doom demo, both on the host and in /work.
 include tools/revision.mk
+export PATH := $(CURDIR)/tools/jlink:$(PATH)
 
 BUILD := $(if $(filter 1,$(BW)),build/bw,build)
 OBJ   := $(BUILD)/obj
@@ -73,6 +74,8 @@ VENDOR_CFLAGS := $(AMBIQ_CFLAGS) -Wno-builtin-declaration-mismatch
 
 DOOM_CFLAGS := -DCMAP256 -DDOOMGENERIC_RESX=320 -DDOOMGENERIC_RESY=200 -DDG_STATIC_ZONE -DDG_MEM_WAD -I$(DOOM)
 ifneq ($(BW),1)
+DOOM_CFLAGS += -DDG_SMOOTH
+DOOM_SRC += $(DOOM)/d_smooth.c
 # Only the EVB owns the DTCM buffers and the GPU pipeline.
 DOOM_CFLAGS += -DDG_VIDEO_BUFFER=dg_video_buffer -DDG_FAST_DRAWERS -DDG_FAST_COLORMAPS=8704 -DDG_FLAT_CACHE=DG_FlatCache
 endif
@@ -94,7 +97,7 @@ PORT_OBJ  := $(call obj,$(PORT_SRC))
 AMBIQ_OBJ := $(call obj,$(HAL_SRC) $(NEMA_PORT_SRC))
 OBJS := $(DOOM_OBJ) $(PORT_OBJ) $(AMBIQ_OBJ)
 
-.PHONY: all vendors submodules toolchain flash reset swo
+.PHONY: all build vendors submodules toolchain flash reset swo
 .DELETE_ON_ERROR:
 
 ifeq ($(BW),1)
@@ -114,6 +117,8 @@ $(HAL_SRC) $(NEMA_PORT_SRC) $(LIBS): | vendors
 	@test -f "$@" || { echo "Missing $@. Move its vendor checkout aside and retry." >&2; exit 1; }
 
 endif
+
+build: all
 
 # Compatibility for callers of the old dependency target.
 submodules: vendors
@@ -192,8 +197,7 @@ ifneq ($(BW),1)
 JLINK_CONNECT := device $(JLINK_DEVICE)\nif swd\nspeed 4000\nconnect\nexec SetRestartOnClose = 0\nh\n
 # Clear vector catch so the bootloader reaches its handoff after a reset fallback.
 JLINK_RESET := w4 0xE000EDFC 0x01000000\nr\n
-# The secure bootloader can park the CPU on a stale debugger-halt request right before jumping to the app. Clearing C_HALT in
-# DHCSR releases it and, unlike a second g, is not an error when the CPU is already running.
+# Release a stale debugger halt and leave the demo running after disconnect.
 JLINK_RUN := $(JLINK_RESET)g\nsleep 500\nw4 0xE000EDF0 0xA05F0001\nh\nw4 0xE000EDF0 0xA05F0000\nq\n
 
 $(BUILD)/flash.jlink: $(BUILD)/doom.elf firmware.mk
@@ -205,20 +209,18 @@ $(BUILD)/reset.jlink: firmware.mk
 	@mkdir -p $(@D)
 	@printf '$(JLINK_CONNECT)$(JLINK_RUN)' > $@
 
-JLINK := JLinkExe -NoGui 1 -ExitOnError 1 $(if $(JLINK_SN),-SelectEmuBySN $(JLINK_SN))
-
-flash: all
-	$(JLINK) -CommandFile $(BUILD)/flash.jlink
+flash: build
+	@bash tools/probe.sh $(BUILD)/flash.jlink '$(JLINK_SN)'
 
 reset: $(BUILD)/reset.jlink
-	$(JLINK) -CommandFile $<
+	@bash tools/probe.sh $(BUILD)/reset.jlink '$(JLINK_SN)'
 
 swo:
 	JLinkSWOViewerCLExe -device $(JLINK_DEVICE) -cpufreq $(SWO_CPUFREQ) -swofreq $(SWO_FREQ) -itmport 0
 
 else
 flash reset swo:
-	@echo "BWDM is a RAM application. Install build/bw/doom.bin on eMMC." >&2
+	@echo "BWDM is a RAM application. Install $(BUILD)/doom.bin on eMMC." >&2
 	@exit 1
 endif
 

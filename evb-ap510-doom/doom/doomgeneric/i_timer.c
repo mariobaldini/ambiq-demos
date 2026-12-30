@@ -46,9 +46,13 @@ int  I_GetTime (void)
     extern uint64_t board_ticks_us(void);
     return (int)(board_ticks_us() * TICRATE / 1000000ull);
 #else
-    uint32_t ticks;
-
-    ticks = I_GetTicks();
+#ifdef DG_SMOOTH
+    // Keep the EVB's millisecond epoch, including across counter wraps.
+    extern uint64_t board_ticks_us(void);
+    uint64_t ticks = board_ticks_us() / 1000u;
+#else
+    uint32_t ticks = I_GetTicks();
+#endif
 
     if (basetime == 0)
         basetime = ticks;

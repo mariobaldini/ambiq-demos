@@ -33,6 +33,9 @@
 #include "m_menu.h"
 
 #include "r_local.h"
+#ifdef DG_SMOOTH
+#include "d_smooth.h"
+#endif
 #include "r_sky.h"
 
 
@@ -831,6 +834,9 @@ void R_SetupFrame (player_t* player)
     extralight = player->extralight;
 
     viewz = player->viewz;
+#ifdef DG_SMOOTH
+    D_SmoothView(player);
+#endif
     
     viewsin = finesine[viewangle>>ANGLETOFINESHIFT];
     viewcos = finecosine[viewangle>>ANGLETOFINESHIFT];

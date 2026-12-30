@@ -7,6 +7,8 @@ MEMORY
 }
 __wad_start = 0x63900000;
 __wad_end = 0x63c80000;
+/* BWDM v1 exchange.frame. The matching layout is checked in watch.c. */
+PROVIDE(bw_frame = __wad_end + 32);
 SECTIONS
 {
     .text : {

@@ -15,6 +15,10 @@
 #define PIN_PANEL_RESET 35
 #define PANEL_COLUMN_OFFSET 6
 
+#define PIN_TE 33
+#define TE_MASK (1u << (PIN_TE % 32))
+#define DCS_TEAR_ON 0x35
+
 #define DSI_LANES 1
 #define DSI_DBI_WIDTH 16
 
@@ -96,6 +100,47 @@ static uint32_t co5300_configure(void)
     return err;
 }
 
+// The panel's tearing-effect signal marks its own refresh. The controller's
+// transfer-done interrupt only means that it has finished sending bytes.
+static volatile uint32_t refresh_edges;
+static bool refresh_enabled;
+
+void panel_refresh_isr(void)
+{
+    am_hal_gpio_interrupt_irq_clear(GPIO0_203F_IRQn, TE_MASK);
+    ++refresh_edges;
+}
+
+static void enable_refresh(void)
+{
+    uint32_t pin = PIN_TE;
+    uint8_t mode = 0;
+    am_hal_gpio_pincfg_t cfg = am_hal_gpio_pincfg_input;
+    cfg.GP.cfg_b.eIntDir = AM_HAL_GPIO_PIN_INTDIR_LO2HI;
+    if (am_hal_gpio_pinconfig(pin, cfg) || dcs(DCS_TEAR_ON, &mode, 1))
+        return;
+    am_hal_gpio_interrupt_irq_clear(GPIO0_203F_IRQn, TE_MASK);
+    if (am_hal_gpio_interrupt_control(AM_HAL_GPIO_INT_CHANNEL_0, AM_HAL_GPIO_INT_CTRL_INDV_ENABLE, &pin))
+        return;
+    NVIC_ClearPendingIRQ(GPIO0_203F_IRQn);
+    NVIC_EnableIRQ(GPIO0_203F_IRQn);
+    refresh_enabled = true;
+}
+
+int panel_wait_refresh(void)
+{
+    if (!refresh_enabled)
+        return 0;
+    uint32_t seq = refresh_edges;
+    board_sleep_until_event(board_ticks_us() + 25000, &refresh_edges, seq);
+    if (refresh_edges != seq)
+        return 1;
+    // Modules without a TE wire can still play at the original tick rate.
+    NVIC_DisableIRQ(GPIO0_203F_IRQn);
+    refresh_enabled = false;
+    return 0;
+}
+
 int panel_init(void)
 {
     nemadc_initial_config_t dc = {0};
@@ -128,6 +173,7 @@ int panel_init(void)
         return -2;
     }
 
+    enable_refresh();
     layer.resx = PANEL_WIDTH;
     layer.resy = PANEL_HEIGHT;
     layer.sizex = PANEL_WIDTH;
@@ -139,16 +185,60 @@ int panel_init(void)
     return 0;
 }
 
-void panel_start_frame(uintptr_t fb_phys)
+// ERR039 requires both layer dimensions to be multiples of four. Round
+// outwards so the first RGB888 source address is also word aligned.
+enum {
+    LEFT = ((PANEL_WIDTH - PANEL_GAME_WIDTH) / 2) & ~3,
+    TOP = ((PANEL_HEIGHT - PANEL_GAME_HEIGHT) / 2) & ~1,
+    WIDTH = PANEL_WIDTH - 2 * LEFT,
+    HEIGHT = PANEL_HEIGHT - 2 * TOP,
+};
+_Static_assert(WIDTH % 4 == 0 && HEIGHT % 4 == 0 && LEFT % 4 == 0, "Invalid scanout geometry");
+
+static volatile struct {
+    uint32_t full_frames, game_frames, errors, underflows;
+} scanout_stats;
+
+int panel_start_frame(uintptr_t fb_phys, int full)
 {
+    static int window_valid = 1;
+    const uint32_t x = full ? 0 : LEFT;
+    const uint32_t y = full ? 0 : TOP;
+    const uint32_t w = full ? PANEL_WIDTH : WIDTH;
+    const uint32_t h = full ? PANEL_HEIGHT : HEIGHT;
+
+    // Only change the panel window after the preceding transfer has retired.
+    if (!window_valid || layer.resx != w || layer.resy != h)
+    {
+        if (set_window(DCS_COLUMN_ADDRESS, PANEL_COLUMN_OFFSET + x, PANEL_COLUMN_OFFSET + x + w - 1) ||
+            set_window(DCS_PAGE_ADDRESS, y, y + h - 1))
+        {
+            window_valid = 0;
+            ++scanout_stats.errors;
+            return -1;
+        }
+        window_valid = 1;
+        nemadc_timing(w, 1, 1, 1, h, 1, 1, 1);
+        layer.resx = layer.sizex = w;
+        layer.resy = layer.sizey = h;
+    }
+    // The GPU still renders the full layout. Its row stride stays constant.
+    fb_phys += y * layer.stride + x * 3;
     layer.baseaddr_phys = fb_phys;
     layer.baseaddr_virt = (void *)fb_phys;
     nemadc_set_layer(0, &layer);
     nemadc_transfer_frame_prepare(false);
     nemadc_transfer_frame_launch();
+    if (full)
+        ++scanout_stats.full_frames;
+    else
+        ++scanout_stats.game_frames;
+    return 0;
 }
 
 void panel_wait_frame(void)
 {
     nemadc_wait_vsync();
+    if (nemadc_get_status() & (DC_STATUS_sticky | DC_STATUS_underflow))
+        ++scanout_stats.underflows;
 }

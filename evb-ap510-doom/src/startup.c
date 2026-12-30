@@ -16,6 +16,7 @@ void am_gpu_isr(void);
 void am_disp_isr(void);
 void am_timer15_isr(void);
 void am_stimer_cmpr0_isr(void);
+void panel_refresh_isr(void);
 
 void Default_Handler(void)
 {
@@ -53,6 +54,7 @@ void (*const vectors[16 + MAX_IRQn])(void) = {
     [16 ... 16 + MAX_IRQn - 1] = Default_Handler,
     [16 + GPU_IRQn] = am_gpu_isr,
     [16 + DC_IRQn] = am_disp_isr,
+    [16 + GPIO0_203F_IRQn] = panel_refresh_isr,
     [16 + TIMER0_IRQn + AM_HAL_INTERNAL_TIMER_NUM_A] = am_timer15_isr,
     [16 + STIMER_CMPR0_IRQn] = am_stimer_cmpr0_isr,
 };

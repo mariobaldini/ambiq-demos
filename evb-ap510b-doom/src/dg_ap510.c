@@ -6,6 +6,9 @@
 #include "board.h"
 #include "display.h"
 #include "metrics.h"
+#ifdef DG_SMOOTH
+#include "panel.h"
+#endif
 
 extern uint8_t __zone_start[];
 extern uint8_t __zone_end[];
@@ -28,6 +31,28 @@ void DG_Init(void)
     display_init();
 }
 
+#ifdef DG_SMOOTH
+static int presented;
+static display_timing_t previous;
+static uint32_t present_us;
+
+int DG_BeginRefresh(void)
+{
+    uint64_t start = board_ticks_us();
+    int synced = panel_wait_refresh();
+    uint64_t now = board_ticks_us();
+    metrics_sleep((uint32_t)(now - start));
+    if (!synced)
+        return 0;
+
+    // Launch the already-rendered frame at blanking, before starting game work.
+    display_wait(&previous);
+    present_us = (uint32_t)(board_ticks_us() - now);
+    presented = 1;
+    return 1;
+}
+#endif
+
 void DG_DrawFrame(void)
 {
     uint64_t t0 = board_ticks_us();
@@ -35,7 +60,16 @@ void DG_DrawFrame(void)
 
 #ifndef BW_WATCH
     // The previous GPU submission still owns the palette and text until it finishes.
-    display_wait(&timing);
+#ifdef DG_SMOOTH
+    if (presented)
+    {
+        timing = previous;
+        t0 -= present_us;
+        presented = 0;
+    }
+    else
+#endif
+        display_wait(&timing);
 #endif
     if (palette_changed)
     {

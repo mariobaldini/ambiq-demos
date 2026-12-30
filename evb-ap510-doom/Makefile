@@ -1,92 +1,53 @@
-# Only this folder is mounted in the EVB container, so resolve the revision on the host.
 include tools/revision.mk
 
 DOCKER ?= docker
-IMAGE  := ambiq-ap510-doom:$(shell sha256sum tools/Dockerfile | cut -c1-12)
-OS_ID  ?= $(shell . /etc/os-release 2>/dev/null; echo "$$ID $$ID_LIKE")
-JOBS   ?= $(shell nproc)
-
+IMAGE = ambiq-ap510-doom:$(shell sha256sum tools/Dockerfile | cut -c1-12)
+JOBS ?= $(shell nproc 2>/dev/null || echo 1)
 DOOM_ARGS ?=
-JLINK_SN  ?=
+JLINK_SN ?=
 
-RUN := $(DOCKER) run --rm --init --user $(shell id -u):$(shell id -g) -e HOME=/work/build/.home \
-       -v "$(CURDIR)":/work -w /work --security-opt label=disable
-USB := -v /dev/bus/usb:/dev/bus/usb --device-cgroup-rule='c 189:* rmw'
-TTY := $(shell test -t 0 && echo -it)
-FW  := make -f firmware.mk --no-print-directory REVISION='$(REVISION)' DOOM_ARGS='$(DOOM_ARGS)' JLINK_SN='$(JLINK_SN)'
-
-.PHONY: help setup build flash reset swo clean check-docker check-udev image
+.PHONY: help setup build build-docker flash reset swo clean bridger bw image
 
 help:
-	@echo "make setup       check docker + J-Link udev rule, build the image, then build"
-	@echo "make build       firmware + WAD into build/ (fetches vendor sources, toolchain, WAD on first run)"
-	@echo "make bw          RAM-only BW watch app in build/bw/doom.bin"
-	@echo "make flash       build, then program the EVB (app + WAD)"
-	@echo "make reset       reset the board"
-	@echo "make swo         show the SWO log (Ctrl-C to stop)"
-	@echo "make clean       delete build/"
-	@echo "options: DOOM_ARGS='-timedemo demo1'  JLINK_SN=<probe serial>"
+	@echo "make setup         install missing Ubuntu/Fedora prerequisites and build"
+	@echo "make build         build firmware and WAD natively in build/"
+	@echo "make build-docker  build the same artifacts using Docker"
+	@echo "make flash         build, check the EVB, program and verify the app and WAD"
+	@echo "make bridger       build the optimized BWDM v1 app in build/bridger/doom.bin"
+	@echo "                   use BRIDGER_SMOOTH=0 for 35 Hz playback"
+	@echo "make bw            build the original watch profile in build/bw/"
+	@echo "make reset         reset the board"
+	@echo "make swo           show the SWO log (Ctrl-C to stop)"
+	@echo "make clean         delete build/"
+	@echo "options: DOOM_ARGS='-timedemo demo1'  JLINK_SN=<probe serial>  JOBS=<count>"
 
-setup: check-docker check-udev image build
+setup:
+	@bash tools/setup.sh
+	@$(MAKE) --no-print-directory build
 
-check-docker:
-	@if ! command -v $(DOCKER) >/dev/null 2>&1; then \
-		echo "docker is not installed. Install it, then log out and back in:"; \
-		$(MAKE) --no-print-directory -s docker-install-help; exit 1; \
-	elif ! $(DOCKER) info >/dev/null 2>&1; then \
-		echo "docker is installed but cannot run without sudo. Run, then log out and back in:"; \
-		echo "  sudo systemctl enable --now docker"; \
-		echo "  sudo usermod -aG docker $$USER"; \
-		exit 1; \
-	fi
+# Both entry points use firmware.mk, where flash depends on build.
+build flash reset swo:
+	@$(MAKE) --no-print-directory -f firmware.mk -j$(JOBS) $@
 
-.PHONY: docker-install-help
-docker-install-help:
-	@case " $(OS_ID) " in \
-	*" fedora "*|*" rhel "*) \
-		echo "  sudo dnf -y install dnf-plugins-core"; \
-		echo "  sudo dnf config-manager addrepo --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo"; \
-		echo "  sudo dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin"; \
-		echo "  sudo systemctl enable --now docker"; \
-		echo "  sudo usermod -aG docker $$USER";; \
-	*" ubuntu "*|*" debian "*) \
-		echo "  sudo apt-get update"; \
-		echo "  sudo apt-get install -y docker.io docker-buildx"; \
-		echo "  sudo systemctl enable --now docker"; \
-		echo "  sudo usermod -aG docker $$USER";; \
-	*) echo "  see https://docs.docker.com/engine/install/ (distro '$(OS_ID)' not recognized)";; \
-	esac
+# The Docker build needs neither the repository root nor USB access.
+image:
+	@$(DOCKER) info >/dev/null || { echo "Start Docker and check access to the daemon." >&2; exit 1; }
+	@$(DOCKER) image inspect $(IMAGE) >/dev/null 2>&1 || $(DOCKER) build -t $(IMAGE) - < tools/Dockerfile
 
-check-udev:
-	@if ! grep -qs '1366' /etc/udev/rules.d/*.rules /usr/lib/udev/rules.d/*.rules /lib/udev/rules.d/*.rules; then \
-		echo "warning: no udev rule for SEGGER J-Link (USB 1366); make flash will fail. Add it with:"; \
-		echo "  echo 'SUBSYSTEM==\"usb\", ATTR{idVendor}==\"1366\", MODE=\"0666\"' | sudo tee /etc/udev/rules.d/99-jlink.rules"; \
-		echo "  sudo udevadm control --reload-rules && sudo udevadm trigger"; \
-	fi
-
-image: check-docker
-	@$(DOCKER) image inspect $(IMAGE) >/dev/null 2>&1 || $(DOCKER) build -t $(IMAGE) -f tools/Dockerfile tools
-
-build: image
+build-docker: export REVISION := $(REVISION)
+build-docker: export DOOM_ARGS := $(DOOM_ARGS)
+build-docker: image
 	@mkdir -p build/.home
-	$(RUN) $(IMAGE) $(FW) -j$(JOBS) all
+	$(DOCKER) run --rm --init --user $(shell id -u):$(shell id -g) -e HOME=/work/build/.home \
+	    -e REVISION -e DOOM_ARGS -v "$(CURDIR)":/work -w /work --security-opt label=disable \
+	    $(IMAGE) make -f firmware.mk --no-print-directory -j$(JOBS) build
 
-flash: image
-	@mkdir -p build/.home
-	$(RUN) $(USB) $(IMAGE) $(FW) -j$(JOBS) flash
+bridger:
+	@$(MAKE) --no-print-directory -f firmware.mk BW=1 BRIDGER=1 BUILD=build/bridger -j$(JOBS) bw-image
+	@echo "Copy build/bridger/doom.bin to watch-os/resources/device/demos/doom.bin in bw-firmware."
 
-reset: image
-	@mkdir -p build/.home
-	$(RUN) $(USB) $(IMAGE) $(FW) reset
-
-swo: image
-	@mkdir -p build/.home
-	$(RUN) $(TTY) $(USB) $(IMAGE) $(FW) swo
+bw:
+	@$(MAKE) --no-print-directory -f firmware.mk BW=1 -j$(JOBS) bw-image
 
 clean:
 	rm -rf build
-
-# Standalone watch application. No board, Docker, J-Link or flashing involved.
-.PHONY: bw
-bw:
-	$(MAKE) -f firmware.mk BW=1 -j$(JOBS) bw-image

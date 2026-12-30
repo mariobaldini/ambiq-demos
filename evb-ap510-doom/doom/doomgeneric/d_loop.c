@@ -23,6 +23,9 @@
 
 #include "d_event.h"
 #include "d_loop.h"
+#ifdef DG_SMOOTH
+#include "d_smooth.h"
+#endif
 #include "d_ticcmd.h"
 
 #include "i_system.h"
@@ -118,9 +121,9 @@ static int player_class;
 
 static int GetAdjustedTime(void)
 {
-#ifdef BW_WATCH
-    // No network time adjustment in the stand demo. Share the extended
-    // clock with the game loop instead of narrowing to signed milliseconds.
+#if defined(BW_WATCH) || (defined(DG_SMOOTH) && !defined(FEATURE_MULTIPLAYER))
+    // Offline playback uses the same extended clock as TryRunTics.
+    // Multiplying signed milliseconds by 35 overflows after about 17 hours.
     return I_GetTime();
 #else
     int time_ms;
@@ -739,6 +742,12 @@ void TryRunTics (void)
     lowtic = GetLowTic();
 
     availabletics = lowtic - gametic/ticdup;
+#ifdef DG_SMOOTH
+    // A panel pulse can arrive between two commands. Leave the next command
+    // queued until its normal tick and render the intermediate view.
+    if (smooth_refresh && !singletics && availabletics == 0)
+        return;
+#endif
 
     // decide how many tics to run
 

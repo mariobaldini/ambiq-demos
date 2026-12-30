@@ -440,6 +440,12 @@ P_NightmareRespawn (mobj_t* mobj)
 //
 void P_MobjThinker (mobj_t* mobj)
 {
+#ifdef DG_SMOOTH
+    mobj->prev_x = mobj->x;
+    mobj->prev_y = mobj->y;
+    mobj->prev_z = mobj->z;
+    mobj->prev_tic = leveltime + 1;
+#endif
     // momentum movement
     if (mobj->momx
 	|| mobj->momy
