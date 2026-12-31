@@ -1,0 +1,5 @@
+.{
+    .default_board = "apollo510b_evb",
+    // The network leaves no room for a Debug program, so the test profile builds the image of the release.
+    .profiles = .{ .@"test" = .{ .optimize = .safe } },
+}

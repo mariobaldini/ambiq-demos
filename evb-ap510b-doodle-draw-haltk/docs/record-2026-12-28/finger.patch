@@ -1,0 +1,51 @@
+--- a/examples/apollo510_doodle/app/main.zig
++++ b/examples/apollo510_doodle/app/main.zig
+@@ -56,15 +56,40 @@
+     return @intCast(htk.time.uptime().milliseconds() - from.milliseconds());
+ }
+ 
++const Leg = struct { from: [2]i32, to: [2]i32, steps: i32, lift: bool };
++const legs = [_]Leg{
++    .{ .from = .{ 160, 200 }, .to = .{ 300, 200 }, .steps = 24, .lift = false },
++    .{ .from = .{ 300, 200 }, .to = .{ 300, 310 }, .steps = 20, .lift = false },
++    .{ .from = .{ 300, 310 }, .to = .{ 160, 310 }, .steps = 24, .lift = false },
++    .{ .from = .{ 160, 310 }, .to = .{ 160, 200 }, .steps = 20, .lift = true },
++    .{ .from = .{ 150, 200 }, .to = .{ 230, 120 }, .steps = 20, .lift = false },
++    .{ .from = .{ 230, 120 }, .to = .{ 310, 200 }, .steps = 20, .lift = true },
++    .{ .from = .{ 215, 310 }, .to = .{ 215, 260 }, .steps = 10, .lift = false },
++    .{ .from = .{ 215, 260 }, .to = .{ 245, 260 }, .steps = 6, .lift = false },
++    .{ .from = .{ 245, 260 }, .to = .{ 245, 310 }, .steps = 10, .lift = true },
++    .{ .from = .{ 234, 440 }, .to = .{ 234, 440 }, .steps = 1, .lift = true },
++};
++var leg: usize = 0;
++var at: i32 = 0;
++var due: u64 = 0;
++
+ fn read_finger() Finger.News {
+-    const news = htk.input.read(.touch) catch |err| {
+-        if (!paused) htk.log.warn("doodle: touch paused with {s}", .{@errorName(err)});
+-        paused = true;
+-        return finger.lost();
+-    };
+-    paused = false;
+-    const sample = news orelse return .none;
+-    return finger.take(sample.points[0..sample.count]);
++    const now = htk.time.uptime().milliseconds();
++    if (now < due) return .none;
++    due = now + 10;
++    const Contact = struct { id: u8, x: u16, y: u16 };
++    const current = legs[leg];
++    if (at > current.steps) {
++        at = 0;
++        leg = (leg + 1) % legs.len;
++        if (!current.lift) return .none;
++        due = now + 1000;
++        return finger.take(&[_]Contact{});
++    }
++    const x = current.from[0] + @divFloor((current.to[0] - current.from[0]) * at, current.steps);
++    const y = current.from[1] + @divFloor((current.to[1] - current.from[1]) * at, current.steps);
++    at += 1;
++    return finger.take(&[_]Contact{.{ .id = 0, .x = @intCast(x), .y = @intCast(y) }});
+ }
+ 
+ /// Works on the guess for one slice of time. It returns true when the guess is complete.

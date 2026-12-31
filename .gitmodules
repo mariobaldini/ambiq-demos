@@ -1,0 +1,3 @@
+[submodule "evb-ap510b-doodle-draw-haltk/haltk"]
+	path = evb-ap510b-doodle-draw-haltk/haltk
+	url = git@github.com:device-logs/haltk.git

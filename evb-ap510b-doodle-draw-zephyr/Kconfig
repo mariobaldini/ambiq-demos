@@ -1,0 +1,23 @@
+source "Kconfig.zephyr"
+
+menu "Doodle guesser"
+
+config DOODLE_SELF_CHECK
+	bool "Guess the stored drawings and paint every picture at each start"
+	help
+	  The console then has the two lines that "make check" prints on the PC.
+
+config DOODLE_PRINT_INK
+	bool "Print each drawing on the console after its guess"
+	help
+	  A capture of the console then keeps what a person drew, as text for the guess command
+	  of the PC tool.
+
+config DOODLE_SCRIPT
+	bool "Draw the files of data/fingers before a person may draw"
+
+config DOODLE_SCREEN
+	bool "Keep the pixels that went to the panel and print them after each scripted drawing"
+	depends on DOODLE_SCRIPT
+
+endmenu

@@ -1,0 +1,8 @@
+.zig-cache/
+zig-out/
+zig-pkg/
+temp/
+config/local.zon
+*.o
+__pycache__/
+*.pyc

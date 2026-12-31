@@ -1,0 +1,8 @@
+.{
+    .name = .doodle,
+    .fingerprint = 0xe1ce39a65307c5d8,
+    .version = "0.0.0",
+    .minimum_zig_version = "0.18.0-dev.1385",
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "engine", "src", "train.py", "paint.py", "pictures.tsv", "table.svg", "README.md" },
+}

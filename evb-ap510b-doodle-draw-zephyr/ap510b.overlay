@@ -1,0 +1,30 @@
+/ {
+	chosen {
+		/delete-property/ ambiq,psram;
+		/delete-property/ ambiq,external-ram-region;
+	};
+};
+
+&mspi0 {
+	status = "disabled";
+};
+
+&sdio0 {
+	status = "disabled";
+};
+
+&sdio1 {
+	status = "disabled";
+};
+
+&usb {
+	status = "disabled";
+};
+
+&wdt0 {
+	status = "disabled";
+};
+
+&audadc0 {
+	status = "disabled";
+};

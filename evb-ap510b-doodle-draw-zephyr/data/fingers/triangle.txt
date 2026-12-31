@@ -1,0 +1,2 @@
+# A triangle in one stroke.
+196,30 60,205 330,205 196,30
